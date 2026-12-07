@@ -67,3 +67,10 @@
   sfx.mjs plexus2
   mix.mjs plexus2
   ```
+
+## Версия 2 («Тёмный кинематограф»), сделана
+- Файлы: `deliverables/plexus_v2.mp4` (40 с, 1080×1920, 60 fps, −14 LUFS), `deliverables/plexus_v2_cover.png`, `deliverables/plexus_v2_caption.md`.
+- Исходники: `plexus2/` (film.js, audio/score.py, docs/shotlist.md). Обложка: `node tools/cover_plexus2.mjs out/plexus2/cover.png` из папки `plexus/`.
+- Шрифты: Oswald 700 + Inter Display (оба с кириллицей).
+- Органы нарисованы кодом; BioRender использован только как образец форм и цветов (шаблоны «Human Respiratory System», «Liver, Pancreas, and Gallbladder», «Icon Pack — Stomach»). Картинок BioRender в ролике нет, поэтому пометка «Created with BioRender» не нужна.
+- Что улучшить дальше: силуэты игроков всё ещё простые (нет формы, бутс); сердце крупновато и закрывает средостение; на крупном плане сплетения рёбра идут поверх кадра широкими полосами.
