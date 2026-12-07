@@ -34,7 +34,13 @@ const HITS_S = [
   [33.4, 'stands up', 'whoosh', { len: 0.5, from: 500, to: 1500 }],
   [34.5, 'end card', 'impact'], [35.6, 'nick', 'bell', { pitch: 'D6' }], [39.0, 'loop', 'click'],
 ];
-const HITS = HITS_S.map(([s, ...r]) => [s * 2, ...r]);
+// 6.8..9.8: the struggle to breathe, inserted after the hit; everything planned after 6.8 moves by INS.
+const CUT = 6.8, INS = 3.0;
+const TT = (t) => (t >= CUT + INS ? t - INS : t);
+const STRUGGLE_S = [[4.95, 'caption', 'tick'], [6.75, 'caption', 'tick'], [7.55, 'attempt fails', 'thud', { pitch: 70, to: 40 }],
+  [8.05, 'caption', 'tick'], [8.75, 'attempt fails', 'thud', { pitch: 70, to: 40 }], [9.0, 'why', 'sub', { len: 0.7 }]];
+const HITS = [...HITS_S.filter(([s]) => s < 4.8 || s >= CUT).map(([s, ...r]) => [s >= CUT ? s + INS : s, ...r]), ...STRUGGLE_S]
+  .sort((a, b) => a[0] - b[0]).map(([s, ...r]) => [s * 2, ...r]);
 
 // ------------------------------------------------------------------ geometry helpers
 // Smooth curve through points (Catmull-Rom -> cubic Bezier).
@@ -219,6 +225,7 @@ const P = {
   HIT: { tor: 34, hd: 18, aF1: 48, aF2: 108, aB1: 32, aB2: 92, lF1: 6, lF2: -12, lB1: -22, lB2: -20 },
   FOLD: { tor: 62, hd: 26, aF1: 64, aF2: 150, aB1: 56, aB2: 142, lF1: 42, lF2: -24, lB1: 14, lB2: -42 },
   KNEEL: { tor: 56, hd: 30, aF1: 58, aF2: 150, aB1: 50, aB2: 140, lF1: 78, lF2: -2, lB1: 8, lB2: -86 },
+  ATTEMPT: { tor: 30, hd: -30, aF1: 36, aF2: 118, aB1: 30, aB2: 110, lF1: 78, lF2: -2, lB1: 8, lB2: -86 },
   KNEELUP: { tor: 10, hd: 4, aF1: 22, aF2: 60, aB1: 16, aB2: 52, lF1: 78, lF2: -2, lB1: 8, lB2: -86 },
 };
 
@@ -768,18 +775,29 @@ function sceneFlight(g, t) {
   if (a > 0) { g.save(); g.globalAlpha = a; figure(g, P.STAND, { x: 1180 - d * 90, gy: 1560, f: -1, s: 0.75, L: [-0.7, -0.7] }); g.restore(); }
 }
 function sceneHit(g, t) {
-  const hit = 4.5, frz = 4.74;
+  const hit = 4.5, frz = 4.9;
   const sh = t > hit && t < hit + 0.6 ? (1 - (t - hit) / 0.6) ** 2 : 0;
   const zoom = 1 + 0.12 * E.outCubic(lin(t, 4.3, 6.8));
   g.save();
   g.translate(M.noise1(t * 40, 5) * 26 * sh, M.noise1(t * 40, 9) * 26 * sh);
   M.zoomAbout(g, zoom, 620, 980);
+  // the struggle: the camera creeps in on the kneeling player, heartbeat pulses the frame
+  const hb = Math.max(0, Math.sin(TAU * 1.8 * (t - 4.5))) ** 8;
+  M.zoomAbout(g, 1 + 0.32 * E.inOutCubic(lin(t, 6.2, 9.7)) + 0.012 * hb * (t > 4.9 ? 1 : 0), 560, 1230);
   stadium(g, t, { pan: 200 + (t - 4.3) * 20, hz: 1130 });
+  const dark = st(t, 5.4, 6.6);
+  if (dark > 0) { g.fillStyle = `rgba(3,5,8,${0.5 * dark})`; g.fillRect(-200, -200, W + 400, H + 400); }
   let pose;
   if (t < hit) pose = P.STAND;
   else if (t < frz) pose = lerpPose(P.STAND, P.HIT, E.outCubic(lin(t, hit, hit + 0.12)));
   else if (t < 5.6) pose = lerpPose(P.HIT, P.FOLD, E.inOutCubic(lin(t, frz, 5.6)));
-  else pose = lerpPose(P.FOLD, P.KNEEL, E.inOutCubic(lin(t, 5.6, 6.4)));
+  else if (t < 6.4) pose = lerpPose(P.FOLD, P.KNEEL, E.inOutCubic(lin(t, 5.6, 6.4)));
+  else {
+    const att = (a0) => E.outCubic(lin(t, a0, a0 + 0.5)) * (1 - E.inCubic(lin(t, a0 + 0.65, a0 + 0.95)));
+    pose = lerpPose(P.KNEEL, P.ATTEMPT, Math.max(att(6.9), att(8.1)));
+    const jolt = bump(t, 7.6, 0.25) + bump(t, 8.8, 0.25);   // the failed gasp jerks the body
+    pose.tor += jolt * 6 * Math.sin(t * 60) + 1.5 * Math.sin(t * 9);
+  }
   const gy = 1580, x = 660 + 40 * E.outCubic(lin(t, hit, 5.2));
   const pl = g.createRadialGradient(x, gy, 10, x, gy, 420); pl.addColorStop(0, 'rgba(160,200,255,0.16)'); pl.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = pl; g.fillRect(x - 420, gy - 300, 840, 600);
@@ -799,6 +817,29 @@ function sceneHit(g, t) {
     const fl = g.createRadialGradient(cp[0], cp[1], 0, cp[0], cp[1], 200); fl.addColorStop(0, `rgba(255,220,170,${0.7 * (1 - q)})`); fl.addColorStop(1, 'rgba(255,180,90,0)');
     g.fillStyle = fl; g.beginPath(); g.arc(cp[0], cp[1], 200, 0, TAU); g.fill(); g.restore();
   }
+  // pain at the solar plexus: a pulsing glow under the ribs, in time with the heartbeat
+  if (t > frz - 0.1) {
+    const k = st(t, frz - 0.1, frz + 0.3), pz = 0.45 + 0.55 * hb;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const gl = g.createRadialGradient(J.abd[0], J.abd[1], 0, J.abd[0], J.abd[1], 150);
+    gl.addColorStop(0, `rgba(255,200,120,${0.75 * k * pz})`); gl.addColorStop(0.35, `rgba(255,110,70,${0.35 * k * pz})`); gl.addColorStop(1, 'rgba(255,60,40,0)');
+    g.fillStyle = gl; g.beginPath(); g.arc(J.abd[0], J.abd[1], 150, 0, TAU); g.fill(); g.restore();
+  }
+  // inhale attempts: cold air is drawn towards the mouth, stops short, and drifts away
+  for (const a0 of [6.9, 8.1]) {
+    const q = lin(t, a0, a0 + 0.55), fade = 1 - lin(t, a0 + 0.7, a0 + 1.2);
+    if (q <= 0 || fade <= 0) continue;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 30; i++) {
+      const ang = Math.PI + (R(i, 121) - 0.5) * 1.7;
+      const dist = 70 + 230 * (1 - E.outCubic(q)) * (0.6 + 0.4 * R(i, 122)) + 140 * lin(t, a0 + 0.7, a0 + 1.2);
+      const px = J.mouth[0] + Math.cos(ang) * dist, py = J.mouth[1] + Math.sin(ang) * dist * 0.8;
+      const rr = 14 + 18 * R(i, 123), al = 0.28 * fade * Math.min(1, q * 3);
+      const gr = g.createRadialGradient(px, py, 0, px, py, rr); gr.addColorStop(0, `rgba(210,230,255,${al})`); gr.addColorStop(1, 'rgba(200,220,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(px, py, rr, 0, TAU); g.fill();
+    }
+    g.restore();
+  }
   if (t > hit + 0.05 && t < 6.2) {
     g.save(); g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 40; i++) {
@@ -811,6 +852,25 @@ function sceneHit(g, t) {
     }
     g.restore();
   }
+  g.restore();
+}
+function airMeter(g, t) {
+  const vis = st(t, 4.3, 4.5) * (1 - st(t, 9.55, 9.8));
+  if (vis <= 0) return;
+  let v = t < 4.5 ? 1 : lerp(1, 0.1, E.outCubic(lin(t, 4.5, 5.3)));
+  const tryA = bump(t, 7.25, 0.4), tryB = bump(t, 8.45, 0.4);
+  v += 0.1 * tryA + 0.08 * tryB;
+  const low = t > 4.6, fail = bump(t, 7.65, 0.25) + bump(t, 8.85, 0.25);
+  const y = 1420, w = 760, x0 = W / 2 - w / 2;
+  g.save(); g.globalAlpha = vis;
+  g.fillStyle = 'rgba(4,6,10,0.7)'; M.rrect(g, x0 - 34, y - 78, w + 68, 128, 22); g.fill();
+  txt(g, 'ВОЗДУХ В ЛЁГКИХ', x0, y - 26, DF(40), C.white, 'left', 2);
+  const pct = `${Math.round(v * 100)}%`;
+  txt(g, pct, x0 + w, y - 26, DF(46), low ? C.red : C.cold, 'right', 1);
+  g.fillStyle = 'rgba(255,255,255,0.14)'; M.rrect(g, x0, y, w, 20, 10); g.fill();
+  const col = low ? M.mix('#FF5A4E', '#FFFFFF', 0.5 * fail) : '#A7CCFF';
+  g.fillStyle = col; g.shadowColor = col; g.shadowBlur = low ? 18 + 30 * fail : 10;
+  M.rrect(g, x0, y, Math.max(20, w * v), 20, 10); g.fill();
   g.restore();
 }
 function sceneAfter(g, t) {   // 27.5..34.5: on the pitch again, what to do
@@ -908,10 +968,11 @@ M.film({
   },
   draw(g, u, t) {
     if (COVER) { drawCover(g); return; }
+    const T = TT(t);
     if (t < 1.8) sceneKick(g, t);
     else if (t < 4.3) sceneFlight(g, t);
-    else if (t < 6.8) sceneHit(g, t);
-    else if (t < 27.5) {
+    else if (t < CUT + INS) sceneHit(g, t);
+    else if ((t = T) < 27.5) {
       const scan = t < 8.1 ? lerp(180, H + 40, E.inOutSine(lin(t, 6.85, 8.1))) : null;
       const c = inside(g, t, { reveal: 1, scanY: scan });
       if (t >= 8.3) insideText(g, t, c);
@@ -922,9 +983,15 @@ M.film({
     if (!COVER) {
       caption(g, [['ФИНАЛ.'], ['ПОСЛЕДНЯЯ МИНУТА', C.amber]], 0.45, 1.75, t);
       caption(g, [['ПРЯМО'], ['В ЖИВОТ', C.amber]], 2.9, 4.25, t);
-      caption(g, [['ВДОХНУТЬ'], ['НЕВОЗМОЖНО', C.red]], 4.85, 5.85, t);
-      caption(g, [['ПОЧЕМУ?', C.amber]], 5.95, 6.75, t, { size: 150 });
-      if (t > 0.5 && t < 6.8) badge(g, 'rec', 'ЗАМЕДЛЕНИЕ ×10', t, lin(t, 0.5, 0.7));
+      const tr = u * M.GRID.period;   // real time (t is the shifted plan time after the cut)
+      if (tr < CUT + INS) {
+        caption(g, [['ОДИН МИГ —'], ['И ВОЗДУХА НЕТ', C.red]], 4.95, 6.55, tr, { y: 560 });
+        caption(g, [['ПЫТАЕШЬСЯ'], ['ВДОХНУТЬ…', C.amber]], 6.75, 7.95, tr, { y: 560 });
+        caption(g, [['…НО НЕ'], ['ПОЛУЧАЕТСЯ', C.red]], 8.05, 8.9, tr, { y: 560 });
+        caption(g, [['ПОЧЕМУ?', C.amber]], 9.0, 9.75, tr, { y: 640, size: 150 });
+        airMeter(g, tr);
+      }
+      if (tr > 0.5 && tr < CUT + INS) badge(g, 'rec', 'ЗАМЕДЛЕНИЕ ×10', tr, lin(tr, 0.5, 0.7));
       else if (t >= 6.8 && t < 8.3) badge(g, 'rew', 'ПЕРЕМОТКА', t);
       else if (t >= 8.3 && t < 23.0) badge(g, 'rec', t < 13.5 ? 'ЗАМЕДЛЕНИЕ ×20' : 'ВНУТРИ ТЕЛА', t);
       else if (t >= 23.0 && t < 27.5) {
@@ -935,7 +1002,7 @@ M.film({
   },
   post(g, u, t) {
     // rewind tear: slices of the frame slide sideways
-    const tear = st(t, 6.8, 6.9) * (1 - st(t, 7.5, 7.9));
+    const tear = t >= CUT + INS ? st(TT(t), 6.8, 6.9) * (1 - st(TT(t), 7.5, 7.9)) : 0;
     if (tear > 0) {
       const fr = Math.floor(t * 30);
       for (let i = 0; i < 10; i++) {

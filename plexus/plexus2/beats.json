@@ -83,7 +83,13 @@
   38.5,
   39.0,
   39.5,
-  40.0
+  40.0,
+  40.5,
+  41.0,
+  41.5,
+  42.0,
+  42.5,
+  43.0
  ],
  "detected": [
   0.0,
@@ -166,9 +172,15 @@
   38.5,
   39.0,
   39.5,
-  40.0
+  40.0,
+  40.5,
+  41.0,
+  41.5,
+  42.0,
+  42.5,
+  43.0
  ],
- "fit_inliers": 81,
+ "fit_inliers": 87,
  "fit_residual_ms": 0.0,
  "sections": [
   {
@@ -180,36 +192,40 @@
    "beat": 9
   },
   {
-   "name": "rewind",
+   "name": "struggle",
    "beat": 13.6
   },
   {
+   "name": "rewind",
+   "beat": 19.6
+  },
+  {
    "name": "organs",
-   "beat": 16.6
+   "beat": 22.6
   },
   {
    "name": "plexus",
-   "beat": 27
+   "beat": 33
   },
   {
    "name": "spasm",
-   "beat": 36
+   "beat": 42
   },
   {
    "name": "timelapse",
-   "beat": 46
+   "beat": 52
   },
   {
    "name": "outside",
-   "beat": 55
+   "beat": 61
   },
   {
    "name": "end",
-   "beat": 69
+   "beat": 75
   },
   {
    "name": "loop",
-   "beat": 78
+   "beat": 84
   }
  ],
  "source": "bespoke dark-cinematic score.py",
@@ -234,7 +250,8 @@
   34.0,
   36.0,
   38.0,
-  40.0
+  40.0,
+  42.0
  ],
  "bar_energy": [
   0.1,
@@ -256,7 +273,8 @@
   0.1,
   0.1,
   0.1,
+  0.1,
   0.1
  ],
- "duration": 40.0
+ "duration": 43.0
 }

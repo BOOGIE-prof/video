@@ -156,13 +156,34 @@ muff = np.clip((T - 4.5) / 0.05, 0, 1) * (T < 8.3)
 pul = pulse_t.x * (1 - muff) + lp(pulse_t.x, 300, 4) * muff * 0.6
 mix = pul + drone.x * 0.9 + keys.x + perc.x * 0.8 + fx.x
 mix = mix[:N]
+# ---- the struggle (inserted after the hit): 6.8 -> 9.8 in the film, everything after moves by INS
+CUT, INS = 6.8, 3.0
+n_ins = int(INS * SR)
+ins = Track(); ins.x = np.zeros(n_ins + 2 * SR)
+ins.add(pad([38, 50, 53], INS + 0.3, 420), 0.0, 0.34)                 # the muffled chord holds
+t = tt(INS); ins.add(np.sin(2 * np.pi * 3700 * t) * 0.02 * np.exp(-t * 0.6), 0.0)   # ear ring fading
+for k in range(6): ins.add(heart(), 0.15 + k / 1.8, 1.25)              # heartbeat, loud and close
+def gasp(d=0.45):   # an inhale that chokes: rising breathy noise cut off by a glottal stop
+    n = int(d * SR); e = np.linspace(0, 1, n) ** 1.6; e[-int(0.03 * SR):] *= np.linspace(1, 0, int(0.03 * SR))
+    return bp(noise(d), 500, 3200) * e
+for a in (0.1, 1.3):                                                  # attempts at 6.9 and 8.1
+    ins.add(gasp(0.6), a + 0.1, 0.55)
+    t = tt(0.12); ins.add(np.sin(2 * np.pi * 110 * t) * np.exp(-t * 40), a + 0.72, 0.5)   # the stop
+t = tt(1.0); ins.add(np.sin(2 * np.pi * np.cumsum(70 + 30 * t) / SR) * np.exp(-t * 2) * 0.4, 2.2)   # low swell into "why"
+i0 = int(CUT * SR); xf = int(0.04 * SR)
+head, tail = mix[:i0].copy(), mix[i0:].copy()
+mid = ins.x[:n_ins].copy()
+mid[:xf] *= np.linspace(0, 1, xf); head[-xf:] *= np.linspace(1, 0.3, xf); mid[:xf] += 0  # soft join
+fadein = np.ones(len(tail)); fadein[:xf] = np.linspace(0, 1, xf); tail *= fadein
+mix = np.concatenate([head, mid, tail])
+DUR = DUR + INS
 # soft saturation, normalise
 mix = np.tanh(mix * 1.2) / np.tanh(1.2)
 mix = mix / (np.max(np.abs(mix)) + 1e-9) * 0.89
 st = np.stack([mix, mix], 1)
 (FILM / "audio").mkdir(exist_ok=True); sf.write(FILM / "audio" / "music.wav", st, SR, subtype="PCM_16")
 beats = [round(i * P, 4) for i in range(int(DUR / P) + 1)]
-sec = [("hook", 0), ("impact", 9), ("rewind", 13.6), ("organs", 16.6), ("plexus", 27), ("spasm", 36), ("timelapse", 46), ("outside", 55), ("end", 69), ("loop", 78)]
+sec = [("hook", 0), ("impact", 9), ("struggle", 13.6), ("rewind", 19.6), ("organs", 22.6), ("plexus", 33), ("spasm", 42), ("timelapse", 52), ("outside", 61), ("end", 75), ("loop", 84)]
 grid = {"bpm": BPM, "period": P, "offset": 0.0, "beats": beats, "detected": beats, "fit_inliers": len(beats), "fit_residual_ms": 0.0,
         "sections": [{"name": n, "beat": b} for n, b in sec],
         "source": "bespoke dark-cinematic score.py", "downbeats": beats[::4], "bar_energy": [0.1] * (len(beats) // 4), "duration": DUR}
