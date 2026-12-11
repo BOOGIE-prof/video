@@ -49,30 +49,23 @@ for c in range(1, 7):
         if s == "-й": continue
         W.append([round(OFF[c - 1] + a, 3), round(OFF[c - 1] + b, 3), s, chap(OFF[c - 1] + a)])
 
-# face windows: from each sentence start to the first comma or the 4th word (whichever first)
-faces, cand = [], []
-starts = [0] + [k + 1 for k, w in enumerate(W[:-1]) if re.search(r"[.!?…]$", w[2])]
-for k in starts:
-    j = k
-    while j < len(W) - 1 and j - k < 3 and not W[j][2].endswith((",", ".", "!", "?", "–")): j += 1
-    a = max(0.0, W[k][0] - 0.25); b = W[j][1] + 0.12; forced = False
-    for o in OFF:            # a sentence that opens a clip: show the face from the very cut, always
-        if abs(W[k][0] - o) < 0.8: a, forced = o, True
-    if b - a < 1.1: b = a + 1.1
-    b = min(b, a + 2.6)
-    cand.append([a, b, forced])
-cand[0][1] = W[6][1] + 0.05                 # opening: "Всем привет! Это история самого трудного путешествия"
-GAP = 1.6                                   # leave room for the animation between face shots
-for a, b, f in sorted(cand, key=lambda x: not x[2]):
-    if f or all(a - B >= GAP or A - b >= GAP for A, B in faces): faces.append([a, b])
-k = max(i for i, w in enumerate(W) if w[2].lower().startswith("самое"))
-faces.append([W[k][0] - 0.2, SPEECH_END])   # closing: "самое трудное путешествие ты уже прошёл" on her face
-faces.sort()
-merged = []
-for a, b in faces:
-    if merged and a - merged[-1][1] < 0.9: merged[-1][1] = max(merged[-1][1], b)
-    else: merged.append([a, b])
-faces = [[round(a, 3), round(b, 3)] for a, b in merged]
+# face windows: ONLY at the start of each of the author's clips: her first 5 words, then animation to the end of the clip
+faces = []
+for c in range(6):
+    ws = [w for w in W if OFF[c] - 0.01 <= w[0] < OFF[c] + DUR[c]]
+    faces.append([round(OFF[c], 3), round(ws[min(4, len(ws) - 1)][1] + 0.25, 3)])
+# the v1 timeline jumps (1.9 s chapter gaps) at clip cuts: let those jumps happen while the face is on screen,
+# so the animation never skips
+def at(x, side):
+    near = [o for n, o in knots if abs(n - x) < 2e-3]
+    if near: return min(near) if side < 0 else max(near)
+    for (n0, o0), (n1, o1) in zip(knots, knots[1:]):
+        if n0 <= x <= n1: return o0 + (o1 - o0) * (x - n0) / max(1e-6, n1 - n0)
+    return knots[-1][1] + x - knots[-1][0]
+for fa, fb in faces:
+    oa, ob = at(fa, -1), at(fb, 1)
+    knots = [k for k in knots if not (fa - 2e-3 <= k[0] <= fb + 1e-6)] + [[fa, round(oa, 3)], [fb, round(ob, 3)]]
+    knots.sort()
 json.dump({"duration": DURATION, "speech_end": round(SPEECH_END, 3), "chapters": {k: round(v, 3) for k, v in CH.items()},
            "map": knots, "faces": faces, "words": W}, open(FILM / "voice.json", "w"), ensure_ascii=False, indent=0)
 print("duration", DURATION, "faces", len(faces), "face time", round(sum(b - a for a, b in faces), 1))

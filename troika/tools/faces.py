@@ -59,11 +59,19 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Kick,Inter Display,34,&H00D8E8E0,&H00D8E8E0,&H00081008,&H64000000,1,0,0,0,100,100,10,0,1,2,2,8,40,40,0,1
+Style: Chap,Lora,120,&H00EEF7FF,&H00EEF7FF,&H00081008,&H64000000,1,0,0,0,100,100,6,0,1,3,3,8,40,40,0,1
 Style: Sub,Lora SemiBold,74,&H00EEF7FF,&H00EEF7FF,&H00000000,&H64000000,0,1,0,0,100,100,0,0,1,0,2,2,40,40,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
+# chapter title on each face shot (the animation has no chapter cards)
+CHAP = [("", "ПРАВИЛО ТРЁХ"), ("ГЛАВА 1", "ДОРОГА"), ("ГЛАВА 2", "КРЕПОСТЬ"), ("ГЛАВА 3", "ДОМ"), ("ГЛАВА 4", "СТРОЙКА"), ("ГЛАВА 5", "СЕРДЦЕ")]
+for (fa, fb), (kick, name) in zip(FACES, CHAP):
+    a, b = fa + (0.6 if fa == 0 else 0.25), fb + 0.3
+    if kick: ev.append(f"Dialogue: 1,{ts(a)},{ts(b)},Kick,,0,0,0,,{{\\an8\\pos(540,300)\\fad(350,350)}}{kick}")
+    ev.append(f"Dialogue: 1,{ts(a + 0.15)},{ts(b)},Chap,,0,0,0,,{{\\an8\\pos(540,350)\\fad(400,350)\\c&H6BC4FF&}}{name}")
 (OUT / "faces.ass").write_text(head + "\n".join(ev) + "\n", encoding="utf-8")
 
 # UI overlay: soft dark band behind subtitles + nick pill (film.js post(): pill y 124..182, Inter 36 bold)
@@ -71,12 +79,12 @@ W, H = 1080, 1920
 im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
 band = Image.new("RGBA", (W, H), (0, 0, 0, 0)); bd = ImageDraw.Draw(band)
 for y in range(1320, 1520):
-    k = 1 - abs(y - 1420) / 100; bd.line([(0, y), (W, y)], fill=(7, 4, 15, int(175 * max(0, k) ** 0.7)))
+    k = 1 - abs(y - 1420) / 100; bd.line([(0, y), (W, y)], fill=(2, 13, 8, int(175 * max(0, k) ** 0.7)))
 im = Image.alpha_composite(im, band); d = ImageDraw.Draw(im)
 f = ImageFont.truetype(str(FILM / "fonts" / "InterDisplay-Bold.otf"), 36)
 wm = "@aigerim.bioteacher"; ww = d.textlength(wm, font=f)
 x0 = W / 2 - ww / 2 - 44
-d.rounded_rectangle([x0, 124, x0 + ww + 80, 182], radius=29, fill=(12, 7, 26, 150), outline=(255, 196, 107, 115), width=2)
+d.rounded_rectangle([x0, 124, x0 + ww + 80, 182], radius=29, fill=(3, 22, 15, 160), outline=(255, 196, 107, 115), width=2)
 d.ellipse([W / 2 - ww / 2 - 23, 146, W / 2 - ww / 2 - 9, 160], fill=(255, 196, 107, 255))
 d.text((W / 2 - ww / 2 + 4, 166), wm, font=f, fill=(255, 247, 238, 255), anchor="ls")
 im.save(OUT / "faceui.png")

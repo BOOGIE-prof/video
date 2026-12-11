@@ -1,8 +1,8 @@
-// «Правило трёх» — style «Ночное путешествие»: glowing particles on deep violet night, Lora serif.
+// «Правило трёх» — style «Ночное путешествие»: glowing particles on a deep green night, Lora serif.
 // Pure function of time: window.seek(t) paints frame t. The sound is the author's own six clips
 // (release v11) played whole; her face is cut in at the start of each sentence (timeline.js FACES,
 // composited by tools/composite.sh). Scenes were authored on the v1 timeline: draw() maps final time
-// to it through TMAP. Anatomy images: BioRender (assets/br, «Created with BioRender.com»).
+// to it through TMAP. Anatomy images: BioRender (assets/br).
 import * as M from './lib/motion.js';
 import { TMAP, FACES, DURATION } from './timeline.js';
 const { W, H, E, clamp, lerp, TAU, hash01 } = M;
@@ -11,7 +11,7 @@ const COVER = new URLSearchParams(location.search).has('cover');
 const P = 0.8;                                     // 75 bpm grid (the heartbeat)
 const LF = (s, w = 600, it = false) => `${it ? 'italic ' : ''}${w} ${Math.round(s)}px Lora`;
 const IF = (s, w = 700) => `${w} ${Math.round(s)}px Inter`;
-const C = { bg0: '#07040F', bg1: '#1B0F35', gold: '#FFC46B', cyan: '#7FE6FF', rose: '#FF6FA5', violet: '#B48CFF', red: '#FF5A5F', yel: '#FFE27A', white: '#FFF7EE', dim: 'rgba(255,247,238,0.55)' };
+const C = { bg0: '#020D08', bg1: '#0B2A1D', gold: '#FFC46B', cyan: '#7FE6FF', rose: '#FF6FA5', violet: '#B48CFF', red: '#FF5A5F', yel: '#FFE27A', white: '#FFF7EE', dim: 'rgba(255,247,238,0.55)' };
 const st = (t, a, b) => { const x = clamp((t - a) / (b - a)); return x * x * (3 - 2 * x); };
 const lin = (t, a, b) => clamp((t - a) / (b - a));
 const win = (t, a, b, f = 0.4) => st(t, a, a + f) * (1 - st(t, b - f, b));   // fade in at a, out by b
@@ -130,7 +130,7 @@ function buildBG() {
   gr.addColorStop(0, C.bg1); gr.addColorStop(1, C.bg0); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   const n = mk(W * 1.5, H * 1.2), ng = n.getContext('2d');
   for (let i = 0; i < 26; i++) {
-    const x = R(i, 11) * n.width, y = R(i, 12) * n.height, r = 160 + R(i, 13) * 380, col = [C.violet, C.rose, '#5B2C6F', '#3A2C8F'][i % 4];
+    const x = R(i, 11) * n.width, y = R(i, 12) * n.height, r = 160 + R(i, 13) * 380, col = ['#1F8A63', '#2FA37A', '#0F5A44', '#3D8F5A'][i % 4];
     const b = ng.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, rgba(col, 0.10 + 0.08 * R(i, 14))); b.addColorStop(1, rgba(col, 0));
     ng.fillStyle = b; ng.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
@@ -170,20 +170,53 @@ function spermPic(g, x, y, dir, w, t, i, a = 1, glowCol = null) {
 }
 
 // ------------------------------------------------------------------ scenes
-// HOOK 0..15 — darkness, heartbeat, a "3" breathes into view
+// HOOK (final time, author's clip 1; her face 0..3.8): the whole journey previewed along one glowing path,
+// then "по три" — a short "3" that flies up into the tracker, and the title.
+const HOOK_PATH = [[160, 1210], [340, 1120], [530, 1140], [730, 1040], [880, 900], [760, 760], [540, 730], [330, 680], [250, 560]];
+const HOOK_STAGES = [['sperm', 0.06, 150, 'сперматозоид'], ['oocyte', 0.2, 150, 'яйцеклетка'], ['morula', 0.36, 120, 'морула'],
+  ['embryo5w', 0.55, 130, 'эмбрион'], ['fetus12w', 0.74, 150, 'плод'], ['newborn', 0.95, 190, 'ты']];
 function sceneHook(g, t) {
-  background(g, t, st(t, 0.5, 4));
-  const a = st(t, 0.6, 4.5) * (1 - st(t, 14.2, 15.0)), bk = beatK(t), flash = M.bump(t, 13.3, 0.5);
-  if (a <= 0) return;
-  g.save(); g.globalAlpha = a;
-  const s = 1 + 0.025 * bk + 0.08 * flash + 0.04 * E.inOutSine(lin(t, 0, 14));
-  g.translate(W / 2, 1000); g.scale(s, s);
-  g.font = LF(760, 700); g.textAlign = 'center';
-  g.shadowColor = flash > 0.05 ? C.gold : C.violet; g.shadowBlur = 60 + 40 * bk;
-  g.lineWidth = 5; g.strokeStyle = rgba(flash > 0.05 ? C.gold : '#D9C2FF', 0.85); g.strokeText('3', 0, 260);
-  g.globalAlpha = a * (0.10 + 0.25 * bk + 0.7 * st(t, 12.9, 13.4)); g.fillStyle = C.gold; g.fillText('3', 0, 260);
-  g.restore();
-  title(g, t, 13.5, 15.0, [['ПРАВИЛО ТРЁХ', C.gold]], 560, 80);
+  background(g, t, st(t, 0, 3));
+  const pa = st(t, 3.4, 4.2) * (1 - st(t, 12.0, 12.8));
+  if (pa > 0) {
+    // the road being drawn
+    const k = E.inOutSine(lin(t, 3.6, 10.2)), pts = [];
+    for (let q = 0; q <= 60; q++) pts.push(polyAt(HOOK_PATH, q / 60 * Math.max(0.001, k)));
+    g.save(); g.globalAlpha = pa; g.setLineDash([2, 14]); stroke(g, HOOK_PATH.map(([x, y]) => [x, y]), C.gold, 3, 0.25, 6); g.setLineDash([]); g.restore();
+    stroke(g, pts, C.gold, 5, pa, 22);
+    const head = polyAt(HOOK_PATH, k); dot(g, head[0], head[1], 9 + 3 * beatK(t), C.gold, pa, 4);
+    // stages appear as the light passes them; they fade into fog on "не помните"
+    const fog = st(t, 9.8, 10.8) * 0.65;
+    HOOK_STAGES.forEach(([img, f, w, name], i) => {
+      const t0 = 3.6 + f * 6.6, kk = E.outBack(lin(t, t0, t0 + 0.5)); if (kk <= 0) return;
+      const [x, y] = polyAt(HOOK_PATH, f), a = pa * (1 - fog);
+      g.save(); g.globalAlpha = a; const gl = g.createRadialGradient(x, y, 10, x, y, w); gl.addColorStop(0, rgba(C.gold, 0.25)); gl.addColorStop(1, rgba(C.gold, 0)); g.fillStyle = gl; g.fillRect(x - w, y - w, 2 * w, 2 * w); g.restore();
+      pic(g, img, x, y, w * kk, a);
+      g.save(); g.globalAlpha = a * kk; txt(g, name.toUpperCase(), x, y + w * 0.62 + 30, IF(24, 800), C.white, 'center', 3); g.restore();
+    });
+    title(g, t, 4.0, 7.1, [['САМОЕ ТРУДНОЕ', C.white], ['ПУТЕШЕСТВИЕ', C.gold]], 430, 80);
+    title(g, t, 7.3, 9.8, [['ТЫ ЕГО УЖЕ', C.white], ['ПРОШЁЛ', C.gold]], 430, 80);
+    title(g, t, 9.8, 12.2, [['…НО НЕ ПОМНИШЬ', C.dim]], 470, 72);
+  }
+  // "в этой истории всё происходило по три": a short 3 with six rings, then it flies into the tracker
+  const ta = st(t, 12.7, 13.3) * (1 - st(t, 17.4, 17.9));
+  if (ta > 0) {
+    const fly = E.inOutCubic(lin(t, 16.2, 17.4)), pop = E.outBack(lin(t, 12.8, 13.6)), flash = M.bump(t, 15.8, 0.5);
+    const x = W / 2, y = lerp(980, 250, fly), sc = lerp(1, 0.07, fly) * pop * (1 + 0.025 * beatK(t) + 0.06 * flash);
+    g.save(); g.globalAlpha = ta; g.translate(x, y); g.scale(sc, sc);
+    g.font = LF(560, 700); g.textAlign = 'center'; g.shadowColor = C.gold; g.shadowBlur = 50 + 40 * flash;
+    g.lineWidth = 5; g.strokeStyle = rgba(C.gold, 0.9); g.strokeText('3', 0, 190);
+    g.globalAlpha = ta * (0.2 + 0.6 * st(t, 15.6, 16.0)); g.fillStyle = C.gold; g.fillText('3', 0, 190);
+    g.restore();
+    for (let i = 0; i < 6; i++) {   // six triads waiting
+      const an = -Math.PI / 2 + i / 6 * TAU, kk = E.outBack(lin(t, 13.4 + i * 0.15, 13.9 + i * 0.15)) * (1 - fly);
+      if (kk <= 0) continue;
+      g.save(); g.globalAlpha = ta * (1 - fly); g.strokeStyle = rgba(C.gold, 0.7); g.lineWidth = 3; g.shadowColor = C.gold; g.shadowBlur = 16;
+      g.beginPath(); g.arc(x + Math.cos(an) * 360, 980 + Math.sin(an) * 360, 34 * kk, 0, TAU); g.stroke(); g.restore();
+    }
+    title(g, t, 13.6, 16.1, [['ВСЁ ПО ТРИ', C.gold]], 470, 80);
+  }
+  title(g, t, 16.3, 18.0, [['ПРАВИЛО ТРЁХ', C.gold]], 960, 104);
 }
 
 // CHAPTER 1 — the road
@@ -229,7 +262,7 @@ function sceneRoad(g, t) {
     const ca = win(t, 17.8, 21.4, 0.3);
     if (ca > 0) {
       const n = Math.round(300 * E.outCubic(lin(t, 17.9, 19.4)));
-      g.save(); g.globalAlpha = ca; glowTxt(g, `${n} 000 000`, W / 2, 520, LF(118, 700), C.gold, 40); txt(g, 'ПУТНИКОВ СТАРТУЮТ', W / 2, 590, IF(32, 800), C.dim, 'center', 6); g.restore();
+      g.save(); g.globalAlpha = ca; glowTxt(g, `${n} 000 000`, W / 2, 520, LF(118, 700), C.gold, 40); txt(g, 'ПУТНИКОВ — СПЕРМАТОЗОИДОВ', W / 2, 590, IF(32, 800), C.dim, 'center', 5); g.restore();
     }
   }
   // map 21.6..40.6: three spaces
@@ -251,9 +284,9 @@ function sceneRoad(g, t) {
     }
     g.restore();
     title(g, t, 22.6, 27.4, [['ТРИ ПРОСТРАНСТВА', C.white]], 420, 76);
-    term(g, t, 24.1, 33.4, 'ДОРОГА', 'путь к матке', 700, 1240, C.violet, { anchor: rp([395, 450]), align: 'left', size: 54 });
-    term(g, t, 25.3, 33.4, 'МЕСТО ВСТРЕЧИ', 'маточная труба', 300, 590, C.cyan, { anchor: rp([120, 30]), align: 'center', size: 54 });
-    term(g, t, 26.5, 33.4, 'ДОМ', 'матка', 790, 1110, C.rose, { anchor: rp([420, 200]), align: 'left', size: 54 });
+    term(g, t, 24.1, 33.4, 'ДОРОГА', 'влагалище и шейка матки', 650, 1240, C.violet, { anchor: rp([395, 450]), align: 'left', size: 54 });
+    term(g, t, 25.3, 33.4, 'МЕСТО ВСТРЕЧИ', 'маточная (фаллопиева) труба', 330, 590, C.cyan, { anchor: rp([120, 30]), align: 'center', size: 54 });
+    term(g, t, 26.5, 33.4, 'ДОМ', 'полость матки', 790, 1110, C.rose, { anchor: rp([420, 200]), align: 'left', size: 54 });
     // distance -> marathon
     if (t > 27.6 && t < 34.2) {
       const k = E.inOutCubic(lin(t, 27.8, 30.6)), a2 = win(t, 27.6, 34.2, 0.4);
@@ -262,6 +295,7 @@ function sceneRoad(g, t) {
       title(g, t, 28.0, 34.0, [['НЕСКОЛЬКО СМ', C.gold]], 420, 76);
       title(g, t, 31.3, 34.0, [['= МАРАФОН', C.white], ['ЧЕРЕЗ КОНТИНЕНТ', C.white]], 560, 64);
     }
+    term(g, t, 27.0, 33.4, 'ЯИЧНИК', null, 870, 980, C.white, { anchor: rp([640, 165]), size: 34 });
     term(g, t, 35.7, 40.2, 'МАТОЧНАЯ ТРУБА', 'здесь происходит встреча', 330, 590, C.gold, { anchor: rp([150, 40]), size: 54 });
     if (t > 34.2) {
       const n = t < 37.2 ? Math.round(300e6 * (1 - E.inCubic(lin(t, 34.3, 37.2))) + 400) : 0;
@@ -306,27 +340,32 @@ function sceneFortress(g, t) {
     g.save();
     for (let i = 0; i < 46; i++) {
       const an = (i / 46) * TAU + R(i, 61) * 0.2, arrive = 52.8 + R(i, 62) * 1.6;
+      if (i && an > Math.PI * 0.3 && an < Math.PI * 0.7) continue;   // keep the bottom clear for the terms
       let rr = lerp(900, ER + 150 + 10 * Math.sin(t * 8 + i), E.outCubic(lin(t, arrive - 0.2, arrive + 0.9)));
       let col = C.cyan, al = win(t, 52.6, 59, 0.3);
-      if (i === 0) { col = C.gold; if (t > 55.0) rr = lerp(ER + 150, 30, E.inOutCubic(lin(t, 55.0, 56.6))); al = 1 - st(t, 56.4, 56.9); }
+      if (i === 0) { col = C.gold; if (t > 55.0) rr = lerp(ER + 150, 147 * OS * 0.93, E.inOutCubic(lin(t, 55.0, 56.6))); al = 1 - st(t, 58.3, 58.8); }   // head in, tail stays outside
       else if (t > 57.3) { rr += (t - 57.3) * 260; al *= 1 - lin(t, 57.3, 58.5); }
       const x = EC[0] + Math.cos(an) * rr, y = EC[1] + Math.sin(an) * rr;
-      spermPic(g, x, y, an + Math.PI, 120, t, i, al, i === 0 ? C.gold : null);
+      if (i === 0) { g.save(); g.filter = 'sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.15) drop-shadow(0 0 10px #FFC46B)'; spermPic(g, x, y, an + Math.PI, 160, t, i, al, null); g.restore(); }
+      else spermPic(g, x, y, an + Math.PI, 120, t, i, al, null);
     }
     g.restore();
   }
+  if (t > 56.4 && t < 58.8) { const fa = M.bump(t, 56.7, 0.6) + 0.4 * st(t, 56.6, 57.0) * (1 - st(t, 58.2, 58.8)); const a0 = R(0, 61) * 0.2; dot(g, EC[0] + Math.cos(a0) * 147 * OS * 0.93, EC[1] + Math.sin(a0) * 147 * OS * 0.93, 12, C.gold, fa, 4); }
   // gate closes: shock ring
   const sh = lin(t, 57.25, 58.4);
   if (sh > 0 && sh < 1) { g.strokeStyle = rgba(C.white, (1 - sh) * 0.9); g.lineWidth = 10 * (1 - sh) + 2; g.shadowColor = C.white; g.shadowBlur = 40; g.beginPath(); g.arc(EC[0], EC[1], ER + 53 + sh * 260, 0, TAU); g.stroke(); g.shadowBlur = 0; }
   g.restore();
-  term(g, t, 43.0, 47.2, 'ЯЙЦЕКЛЕТКА', 'самая крупная клетка тела', 540, 560, C.gold, { size: 72 });
+  term(g, t, 43.0, 47.2, 'ЯЙЦЕКЛЕТКА', 'ооцит · самая крупная клетка тела, ~0,1 мм', 540, 560, C.gold, { size: 72 });
   title(g, t, 47.4, 53.0, [['КРЕПОСТЬ', C.white], ['ИЗ ТРЁХ СТЕН', C.gold]], 420, 76);
-  term(g, t, 49.6, 51.1, 'ЛУЧИСТЫЙ ВЕНЕЦ', null, 540, 1345, C.rose, { size: 54 });
-  term(g, t, 51.0, 52.2, 'БЛЕСТЯЩАЯ ОБОЛОЧКА', null, 540, 1345, C.cyan, { size: 54 });
-  term(g, t, 52.1, 53.4, 'МЕМБРАНА', null, 540, 1345, C.gold, { size: 54 });
+  term(g, t, 49.6, 51.1, 'ЛУЧИСТЫЙ ВЕНЕЦ', 'corona radiata · фолликулярные клетки', 540, 1345, C.rose, { size: 54 });
+  term(g, t, 51.0, 52.2, 'БЛЕСТЯЩАЯ ОБОЛОЧКА', 'zona pellucida', 540, 1345, C.cyan, { size: 54 });
+  term(g, t, 52.1, 53.4, 'МЕМБРАНА', 'плазматическая мембрана клетки', 540, 1345, C.gold, { size: 54 });
   title(g, t, 53.2, 56.0, [['СОТНИ ПЫТАЛИСЬ', C.white]], 420, 76);
   title(g, t, 55.0, 56.1, [['ПРОШЁЛ ОДИН', C.gold]], 515, 76);
   title(g, t, 56.3, 58.8, [['ВОРОТА ЗАКРЫЛИСЬ', C.white]], 420, 76);
+  term(g, t, 54.4, 56.4, 'АКРОСОМНАЯ РЕАКЦИЯ', 'ферменты головки растворяют оболочки', 540, 1345, C.gold, { size: 50 });
+  term(g, t, 56.5, 58.7, 'ВХОДИТ ГОЛОВКА', 'в ней ядро: 23 хромосомы отца', 540, 1345, C.gold, { size: 50 });
   // 23 + 23
   if (t > 58.6) {
     const a2 = st(t, 58.6, 59.4);
@@ -346,7 +385,9 @@ function sceneFortress(g, t) {
     g.restore();
     title(g, t, 59.0, 61.0, [['23 + 23', C.white]], 520, 110);
     title(g, t, 61.1, 62.1, [['= 46', C.gold]], 520, 110);
-    title(g, t, 62.2, 65.3, [['ТАК ПОЯВИЛСЯ', C.white], ['ТЫ', C.gold]], 1200, 96);
+    term(g, t, 59.3, 62.1, '23 ОТ МАМЫ · 23 ОТ ПАПЫ', null, 540, 1300, C.white, { size: 44 });
+    term(g, t, 62.2, 65.3, 'ЗИГОТА', 'первая клетка нового человека', 540, 1290, C.gold, { size: 54 });
+    title(g, t, 62.2, 65.3, [['ТАК ПОЯВИЛСЯ', C.white], ['ТЫ', C.gold]], 420, 92);
     if (t > 61.8) dot(g, 540, 980, 26 + 6 * beatK(t), C.gold, st(t, 61.8, 62.6) * (1 - st(t, 65.0, 65.5)), 5);
   }
 }
@@ -410,7 +451,8 @@ function sceneHome(g, t) {
     const pop = Math.max(M.bump(t, 75.05, 0.18), M.bump(t, 75.85, 0.18), M.bump(t, 76.75, 0.18));
     morula(g, x, TUBE_Y + 35 + Math.sin(t * 1.2) * 10, n, t, ta, 74 * (1 + 0.08 * pop));
     const day = Math.max(1, Math.min(5, 1 + Math.floor(4 * lin(t, 69.5, 73.0))));
-    badge(g, t, 69.3, 77.6, `ДЕНЬ ${day}`, 380);
+    const stage = n === 1 ? 'ЗИГОТА' : n === 8 ? 'МОРУЛА' : 'ДРОБЛЕНИЕ';
+    badge(g, t, 67.0, 77.6, `ДЕНЬ ${day} · ${stage}`, 380);
     title(g, t, 74.8, 77.6, [[n === 1 ? '' : n === 2 ? '2' : n === 4 ? '2 · 4' : '2 · 4 · 8', C.gold]], 505, 88);
     term(g, t, 70.3, 73.6, 'РЕСНИЧКИ ТРУБЫ', 'несут клетку к матке', 540, 828, C.rose, { size: 48 });
   }
@@ -418,9 +460,9 @@ function sceneHome(g, t) {
     const wa = st(t, 77.8, 78.6) * (1 - st(t, 82.9, 83.6));
     wall(g, t, wa);
     title(g, t, 78.0, 82.8, [['СТЕНКА МАТКИ', C.white], ['ТРИ СЛОЯ', C.rose]], 420, 76);
-    term(g, t, 80.2, 82.9, 'ЭНДОМЕТРИЙ', 'внутренний', 185, 1300, C.rose, { anchor: wp([175, 400]), size: 42 });
-    term(g, t, 81.1, 82.9, 'МИОМЕТРИЙ', 'мышечный', 540, 1300, C.red, { anchor: wp([385, 330]), size: 42 });
-    term(g, t, 81.7, 82.9, 'ПЕРИМЕТРИЙ', 'наружный', 895, 1300, C.violet, { anchor: wp([508, 300]), size: 42 });
+    term(g, t, 80.2, 82.9, 'ЭНДОМЕТРИЙ', 'слизистый, внутри', 185, 1300, C.rose, { anchor: wp([175, 400]), size: 42 });
+    term(g, t, 81.1, 82.9, 'МИОМЕТРИЙ', 'мышечный, в центре', 540, 1300, C.red, { anchor: wp([385, 330]), size: 42 });
+    term(g, t, 81.7, 82.9, 'ПЕРИМЕТРИЙ', 'серозный, снаружи', 895, 1300, C.violet, { anchor: wp([508, 300]), size: 42 });
     // day 7: the blastocyst implants into the endometrium (BioRender implant.png 867x496)
     if (t > 82.9) {
       const ia = st(t, 83.0, 83.8), k = E.outCubic(lin(t, 83.0, 87.4));
@@ -437,7 +479,8 @@ function sceneHome(g, t) {
       g.restore();
       badge(g, t, 83.0, 87.3, 'ДЕНЬ 7', 380);
       title(g, t, 84.1, 87.3, [['ПУСТИЛ КОРНИ', C.gold]], 520, 80);
-      term(g, t, 84.6, 87.3, 'ИМПЛАНТАЦИЯ', 'зародыш врастает в эндометрий', 540, 1330, C.rose, { size: 46 });
+      term(g, t, 83.2, 87.3, 'БЛАСТОЦИСТА', null, 540, 640, C.gold, { size: 44 });
+      term(g, t, 84.6, 87.3, 'ИМПЛАНТАЦИЯ', 'бластоциста врастает в эндометрий', 540, 1330, C.rose, { size: 46 });
     }
   }
 }
@@ -446,52 +489,59 @@ function sceneHome(g, t) {
 const LAYERS = [[C.cyan, 'ЭКТОДЕРМА'], [C.red, 'МЕЗОДЕРМА'], [C.yel, 'ЭНТОДЕРМА']];
 function sceneBuild(g, t) {
   background(g, t);
+  title(g, t, 87.6, 89.3, [['НАЧАЛАСЬ', C.white], ['СТРОЙКА', C.gold]], 920, 110);
   // three germ layers 89..105 (BioRender germdisc.png 590x406: ectoderm blue y~115, mesoderm pink y~195, endoderm yellow y~275)
   const la = st(t, 88.6, 89.6) * (1 - st(t, 105.2, 106.0));
   if (la > 0) {
     const mv = E.inOutCubic(lin(t, 96.4, 97.4));
-    const dw = lerp(880, 560, mv), dx = 540, dy = lerp(1000, 600, mv), ds = dw / 590;
+    const dw = lerp(640, 400, mv), dx = 540, dy = lerp(1000, 610, mv), ds = dw / 240;   // round disc: germdisc.png cut to a circle r 120 around (295, 195)
     const split = E.outBack(lin(t, 91.2, 92.2), 1.4);
     g.save(); g.globalAlpha = la;
     const gl = g.createRadialGradient(dx, dy, 40, dx, dy, dw * 0.7); gl.addColorStop(0, rgba(C.violet, 0.25)); gl.addColorStop(1, rgba(C.violet, 0)); g.fillStyle = gl; g.fillRect(0, dy - 600, W, 1200);
-    pic(g, 'germdisc', dx, dy, dw * (0.96 + 0.04 * split));
+    const im = IMG.germdisc, sp = 0.97 + 0.03 * split;
+    if (im) {
+      g.save(); g.beginPath(); g.arc(dx, dy, dw / 2 * sp, 0, TAU); g.clip();
+      const k = ds * sp * 1.04; g.drawImage(im, dx - 295 * k, dy - 195 * k, im.width * k, im.height * k); g.restore();
+      g.strokeStyle = rgba(C.gold, 0.8); g.lineWidth = 4; g.shadowColor = C.gold; g.shadowBlur = 24; g.beginPath(); g.arc(dx, dy, dw / 2 * sp, 0, TAU); g.stroke(); g.shadowBlur = 0;
+    }
     g.restore();
     LAYERS.forEach(([col, name], i) => {
-      const y = dy + ([115, 195, 275][i] - 203) * ds, tt = [93.3, 94.7, 95.8][i];
+      const y = dy + ([115, 195, 275][i] - 195) * ds * 1.04, tt = [93.3, 94.7, 95.8][i];
       const a2 = win(t, tt - 0.1, 96.6, 0.3); if (a2 <= 0) return;
       g.save(); g.globalAlpha = la * a2; g.font = LF(48, 700); const tw = g.measureText(name).width + 50;
-      g.fillStyle = 'rgba(12,7,26,0.78)'; M.rrect(g, dx - tw / 2, y - 42, tw, 60, 30); g.fill(); g.strokeStyle = col; g.lineWidth = 3; g.stroke();
+      g.fillStyle = 'rgba(3,22,15,0.78)'; M.rrect(g, dx - tw / 2, y - 42, tw, 60, 30); g.fill(); g.strokeStyle = col; g.lineWidth = 3; g.stroke();
       txt(g, name, dx, y + 4, LF(48, 700), col, 'center', 1); g.restore();
     });
-    badge(g, t, 89.4, 96.4, '3 НЕДЕЛЯ', 380);
-    title(g, t, 91.3, 96.4, [['ТРЁХСЛОЙНЫЙ', C.gold]], 540, 84);
+    badge(g, t, 89.4, 96.4, '3 НЕДЕЛЯ · ГАСТРУЛЯЦИЯ', 380);
+    g.save(); g.globalAlpha = la * win(t, 89.6, 96.4, 0.4) * (1 - mv); txt(g, 'зародышевый диск', 540, 1000 + dw / 2 + 45, IF(30, 800), C.dim, 'center', 4); g.restore();
+    title(g, t, 91.3, 96.4, [['ТРЁХСЛОЙНЫЙ', C.gold]], 560, 84);
     // what each layer builds: three columns under the disc
-    const cols = [[97.9, 0, 190, 'МОЗГ · КОЖА'], [100.2, 1, 540, 'СЕРДЦЕ · КОСТИ'], [102.5, 2, 890, 'ЛЁГКИЕ']];
-    for (const [t0, i, x, name] of cols) {
+    const cols = [[97.9, 0, 190, 'МОЗГ · КОЖА', 'нервная система'], [100.2, 1, 540, 'СЕРДЦЕ · КОСТИ', 'мышцы, кровь'], [102.5, 2, 890, 'ЛЁГКИЕ', 'кишечник, печень']];
+    for (const [t0, i, x, name, more] of cols) {
       const k = E.outCubic(lin(t, t0, t0 + 0.8)); if (k <= 0) continue;
-      const col = LAYERS[i][0], y0 = dy + ([115, 195, 275][i] - 203) * ds;
+      const col = LAYERS[i][0], y0 = dy + ([115, 195, 275][i] - 195) * ds * 1.04;
       g.save(); g.globalAlpha = la; g.setLineDash([2, 12]); stroke(g, [[lerp(dx, x, 0.75), y0], [x, lerp(y0, 800, k)], [x, lerp(y0, 815, k)]], col, 4, 0.9, 10); g.setLineDash([]); g.restore();
       const a = la * k, pop = (d) => E.outBack(lin(t, t0 + d, t0 + d + 0.6));
       g.save(); g.globalAlpha = a;
-      if (i === 0) { pic(g, 'brain', x, 960, 290 * pop(0)); pic(g, 'skin', x, 1170, 190 * pop(0.4)); }
-      if (i === 1) { const b = 1 + 0.06 * beatK(t); pic(g, 'heart', x, 960, 215 * pop(0) * b); pic(g, 'bone', x, 1185, 70 * pop(0.4), Math.PI / 2); }
-      if (i === 2) { const b = 1 + 0.05 * Math.sin(t * 2.2); pic(g, 'lungs', x, 1040, 260 * pop(0) * b); }
+      if (i === 0) { pic(g, 'brain', x, 995, 280 * pop(0)); pic(g, 'skin', x, 1200, 170 * pop(0.4)); }
+      if (i === 1) { const b = 1 + 0.06 * beatK(t); pic(g, 'heart', x, 1000, 200 * pop(0) * b); pic(g, 'bone', x, 1215, 62 * pop(0.4), Math.PI / 2); }
+      if (i === 2) { const b = 1 + 0.05 * Math.sin(t * 2.2); pic(g, 'lungs', x, 1070, 250 * pop(0) * b); }
       g.restore();
-      g.save(); g.globalAlpha = a; txt(g, name, x, 1320, IF(28, 800), col, 'center', 3); g.restore();
+      g.save(); g.globalAlpha = a; txt(g, LAYERS[i][1], x, 845, IF(24, 800), col, 'center', 3); txt(g, name, x, 1320, IF(28, 800), col, 'center', 3); txt(g, more, x, 1358, IF(24, 700), C.dim, 'center', 2); g.restore();
     }
   }
   // three membranes 105.9..112.6
   if (t > 105.4) {
     const a = st(t, 105.6, 106.6) * (1 - st(t, 112.2, 112.8)), cx = 540, cy = 900;
-    const rings = [[340, C.rose, 'ДЕЦИДУАЛЬНАЯ', 108.4], [270, C.violet, 'ХОРИОН', 109.5], [190, C.cyan, 'АМНИОН', 110.3]];
-    rings.forEach(([r, col, name, t0], i) => {
+    const rings = [[340, C.rose, 'ДЕЦИДУАЛЬНАЯ', 108.4, 'отпадающая оболочка матки'], [270, C.violet, 'ХОРИОН', 109.5, 'из него вырастет плацента'], [190, C.cyan, 'АМНИОН', 110.3, 'пузырь с околоплодными водами']];
+    rings.forEach(([r, col, name, t0, sub], i) => {
       const k = E.outCubic(lin(t, 106.2 + i * 0.25, 107.2 + i * 0.25)), em = M.bump(t, t0 + 0.3, 0.8);
       g.save(); g.globalAlpha = a * k;
       g.fillStyle = rgba(col, 0.07 + 0.08 * em); g.beginPath(); g.arc(cx, cy, r * k, 0, TAU); g.fill();
       g.strokeStyle = col; g.lineWidth = 4 + 4 * em; g.shadowColor = col; g.shadowBlur = 20 + 30 * em; g.beginPath(); g.arc(cx, cy, r * k, 0, TAU); g.stroke();
       if (i === 1) for (let q = 0; q < 40; q++) { const an = q / 40 * TAU; g.beginPath(); g.moveTo(cx + Math.cos(an) * r * k, cy + Math.sin(an) * r * k); g.lineTo(cx + Math.cos(an) * (r + 18) * k, cy + Math.sin(an) * (r + 18) * k); g.stroke(); }
       g.restore();
-      term(g, t, t0 - 0.1, i === 2 ? 112.3 : rings[i + 1][3] - 0.1, name, null, 540, 1335, col, { size: 54 });
+      term(g, t, t0 - 0.1, i === 2 ? 112.3 : rings[i + 1][3] - 0.1, name, sub, 540, 1335, col, { size: 54 });
     });
     pic(g, 'embryo4w', cx, cy, 210, a);
     title(g, t, 106.8, 112.3, [['ТРИ ОБОЛОЧКИ', C.white]], 420, 76);
@@ -506,7 +556,7 @@ function sceneHeart(g, t) {
   const first = M.bump(t, 116.25, 0.3);
   // the embryo, its heart starts (day 22)
   if (t < 118.6) {
-    const a = st(t, 112.8, 113.8) * (1 - st(t, 118.0, 118.6)), ew = 540, es = ew / 416, ex = 540, ey = 960;
+    const a = st(t, 112.8, 113.8) * (1 - st(t, 118.0, 118.6)), ew = 460, es = ew / 416, ex = 540, ey = 930;
     const hx = ex + (225 - 208) * es, hy = ey + (270 - 286) * es;
     g.save(); g.globalAlpha = a * (0.55 + 0.45 * st(t, 116.1, 116.6));
     const gl = g.createRadialGradient(hx, hy, 10, hx, hy, 520); gl.addColorStop(0, rgba(C.red, 0.10 + 0.25 * beat)); gl.addColorStop(1, rgba(C.red, 0)); g.fillStyle = gl; g.fillRect(0, 300, W, 1300);
@@ -520,6 +570,7 @@ function sceneHeart(g, t) {
     }
     badge(g, t, 113.4, 118.3, 'ДЕНЬ 22', 380);
     title(g, t, 116.4, 118.3, [['ПЕРВЫЙ УДАР', C.red]], 520, 84);
+    term(g, t, 116.6, 118.3, 'СЕРДЕЧНАЯ ТРУБКА', 'сердце эмбриона пока ещё трубка', 540, 1310, C.red, { size: 46 });
   }
   // ...and it has never stopped since: the heart, beating
   if (t > 117.9 && t < 120.5) {
@@ -528,10 +579,11 @@ function sceneHeart(g, t) {
     const gl = g.createRadialGradient(540, 980, 40, 540, 980, 560); gl.addColorStop(0, rgba(C.red, 0.20 + 0.25 * beat)); gl.addColorStop(1, rgba(C.red, 0)); g.fillStyle = gl; g.fillRect(0, 300, W, 1300);
     g.translate(540, 980); g.scale(b, b); pic(g, 'heart', 0, 0, 470); g.restore();
     title(g, t, 118.2, 120.4, [['НЕ ОСТАНОВИЛОСЬ', C.white], ['НИ РАЗУ', C.red]], 430, 66);
+    { const a2 = win(t, 118.6, 120.4, 0.3); if (a2 > 0) { g.save(); g.globalAlpha = a2; txt(g, '~100 000 УДАРОВ В СУТКИ', W / 2, 600, IF(30, 800), C.dim, 'center', 4); g.restore(); } }
   }
   // heart line across the bottom
-  if (t > 116.2 && t < 120.5) {
-    const a = 1 - st(t, 120.0, 120.5);
+  if (t > 118.0 && t < 120.5) {
+    const a = st(t, 118.0, 118.4) * (1 - st(t, 120.0, 120.5));
     const pts = []; for (let x = 0; x <= W; x += 8) { const tt = t - (W - x) / 600; const ph = tt >= 116.2 ? ((tt - 116.2) % 0.6) : 9; const v = ph < 0.08 ? -Math.sin(ph / 0.08 * Math.PI) * 90 : ph < 0.16 ? Math.sin((ph - 0.08) / 0.08 * Math.PI) * 40 : 0; pts.push([x, 1340 + v]); }
     g.save(); g.globalAlpha = a; g.strokeStyle = C.red; g.lineWidth = 4; g.shadowColor = C.red; g.shadowBlur = 16; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.restore();
   }
@@ -541,12 +593,14 @@ function sceneHeart(g, t) {
     g.save(); g.globalAlpha = a; const gl = g.createRadialGradient(540, 1000, 40, 540, 1000, 480); gl.addColorStop(0, rgba(C.gold, 0.22)); gl.addColorStop(1, rgba(C.gold, 0)); g.fillStyle = gl; g.fillRect(0, 400, W, 1200); g.restore();
     pic(g, 'hand', 540, 1020 + (1 - k) * 40, 400 * (0.92 + 0.08 * k), a);
     title(g, t, 120.6, 122.4, [['РУКИ', C.gold]], 560, 84);
+    term(g, t, 120.7, 122.4, 'ЗАЧАТКИ КОНЕЧНОСТЕЙ', 'с 4–5-й недели', 540, 1340, C.white, { size: 42 });
   }
   if (t > 122.3 && t < 123.7) {
     const a = win(t, 122.3, 123.7, 0.2), k = E.outCubic(lin(t, 122.3, 123.2));
     g.save(); g.globalAlpha = a; const gl = g.createRadialGradient(540, 1000, 40, 540, 1000, 480); gl.addColorStop(0, rgba(C.gold, 0.22)); gl.addColorStop(1, rgba(C.gold, 0)); g.fillStyle = gl; g.fillRect(0, 400, W, 1200); g.restore();
     pic(g, 'fetusface', 540, 1030 + (1 - k) * 40, 400 * (0.92 + 0.08 * k), a);
     title(g, t, 122.5, 123.7, [['ЛИЦО', C.gold]], 560, 84);
+    term(g, t, 122.6, 123.7, 'К 12-Й НЕДЕЛЕ', 'лицо, глаза и уши', 540, 1340, C.white, { size: 42 });
   }
   if (t > 123.5) {
     const a = win(t, 123.5, 125.8, 0.25);
@@ -554,7 +608,8 @@ function sceneHeart(g, t) {
       const k = E.outBack(lin(t, 123.6 + i * 0.28, 124.0 + i * 0.28)); if (k <= 0) return;
       g.save(); g.globalAlpha = a; g.translate(200 + i * 340, 0);
       pic(g, k0, 0, 930, w * k);
-      g.translate(0, 1230); g.scale(k, k); glowTxt(g, s, 0, 0, LF(150, 700), C.gold, 40); g.restore();
+      g.save(); g.translate(0, 1230); g.scale(k, k); glowTxt(g, s, 0, 0, LF(150, 700), C.gold, 40); g.restore();
+      txt(g, ['1–14 нед', '14–28 нед', '28–42 нед'][i], 0, 1300, IF(28, 800), C.white, 'center', 2); txt(g, ['органы', 'рост', 'созревание'][i], 0, 1340, IF(24, 700), C.dim, 'center', 2); g.restore();
     });
     title(g, t, 123.7, 125.8, [['ТРИ ТРИМЕСТРА', C.white]], 560, 76);
   }
@@ -594,30 +649,25 @@ function sceneFinal(g, t) {
     const r = lerp(0, 1500, E.inOutSine(light));
     const gr = g.createRadialGradient(540, 1000, 0, 540, 1000, Math.max(1, r)); gr.addColorStop(0, 'rgba(255,246,232,1)'); gr.addColorStop(0.7, 'rgba(255,226,190,0.95)'); gr.addColorStop(1, 'rgba(255,226,190,0)');
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    const ink = '#3B1E5C';
+    const ink = '#123D2C';
     if (t > 138.8 && t < 147) {
-      const a = win(t, 139.3, 143.2, 0.5);
+      const a = win(t, 139.3, 146.6, 0.5);
       if (a > 0) {
         g.save(); g.globalAlpha = a;
-        ['САМОЕ ТРУДНОЕ', 'ТЫ УЖЕ', 'ПРОШЁЛ'].forEach((s, i) => { const k = E.outCubic(lin(t, 139.3 + i * 0.25, 140.1 + i * 0.25)); g.globalAlpha = a * k; txt(g, s, W / 2, 900 + i * 120 + (1 - k) * 30, LF(104, 700), i === 2 ? '#C2185B' : ink); });
-        g.restore();
-      }
-      const b = win(t, 143.3, 146.9, 0.5);
-      if (b > 0) {
-        g.save(); g.globalAlpha = b;
-        txt(g, 'Всё остальное —', W / 2, 920, LF(76, 600, true), ink);
-        txt(g, 'просто следующая', W / 2, 1020, LF(76, 600, true), ink);
-        txt(g, 'глава', W / 2, 1120, LF(76, 600, true), '#C2185B');
+        ['САМОЕ ТРУДНОЕ', 'ТЫ УЖЕ', 'ПРОШЁЛ'].forEach((s, i) => { const k = E.outCubic(lin(t, 139.3 + i * 0.25, 140.1 + i * 0.25)); g.globalAlpha = a * k; txt(g, s, W / 2, 900 + i * 120 + (1 - k) * 30, LF(104, 700), i === 2 ? '#B5651D' : ink); });
         g.restore();
       }
     }
   }
-  // end card 147..152, fade to black for the loop
-  if (t > 146.8) {
-    const k = (s) => E.outCubic(lin(t, s, s + 0.6));
-    ['А У ТЕБЯ', 'ТАКОЕ', 'БЫЛО?'].forEach((s, i) => { const kk = k(147.2 + i * 0.15); if (kk <= 0) return; g.save(); g.globalAlpha = kk; glowTxt(g, s, W / 2, 860 + i * 125 + (1 - kk) * 40, LF(110, 700), i === 2 ? C.gold : C.white, 30); g.restore(); });
+  // end card: the closing quote + nick (no question), fade to black for the loop
+  if (t > 146.6) {
+    const k = (s0) => E.outCubic(lin(t, s0, s0 + 0.8));
+    [['Всё остальное —', C.white], ['просто следующая', C.white], ['глава', C.gold]].forEach(([s0, col], i) => {
+      const kk = k(146.9 + i * 0.35); if (kk <= 0) return;
+      g.save(); g.globalAlpha = kk; glowTxt(g, s0, W / 2, 860 + i * 120 + (1 - kk) * 30, LF(92, 600, true), col, 26); g.restore();
+    });
     const kn = k(148.4);
-    if (kn > 0) { g.save(); g.globalAlpha = kn; g.fillStyle = C.gold; g.fillRect(W / 2 - 60, 1210, 120, 5); txt(g, '@aigerim.bioteacher', W / 2, 1300, IF(56, 800), C.white); txt(g, 'пиши в комментариях', W / 2, 1365, LF(40, 600, true), C.dim); g.restore(); }
+    if (kn > 0) { g.save(); g.globalAlpha = kn; g.fillStyle = C.gold; g.fillRect(W / 2 - 60, 1210, 120, 5); txt(g, '@aigerim.bioteacher', W / 2, 1300, IF(56, 800), C.white); g.restore(); }
   }
 }
 
@@ -647,11 +697,11 @@ function subtitles(g, t, light = 0) {
     const strs = c.words.map((w) => w[2].replace(/[,]$/, ''));
     const sp = g.measureText(' ').width, ws = strs.map((s) => g.measureText(s).width), tw = ws.reduce((a, b) => a + b, 0) + sp * (ws.length - 1);
     const y = 1440; let x = W / 2 - tw / 2;
-    const bg = g.createLinearGradient(0, y - 120, 0, y + 70); bg.addColorStop(0, 'rgba(7,4,15,0)'); bg.addColorStop(0.5, light > 0.5 ? 'rgba(255,240,225,0.0)' : 'rgba(7,4,15,0.55)'); bg.addColorStop(1, 'rgba(7,4,15,0)');
+    const bg = g.createLinearGradient(0, y - 120, 0, y + 70); bg.addColorStop(0, 'rgba(2,13,8,0)'); bg.addColorStop(0.5, light > 0.5 ? 'rgba(255,240,225,0.0)' : 'rgba(2,13,8,0.55)'); bg.addColorStop(1, 'rgba(2,13,8,0)');
     g.globalAlpha = a; g.fillStyle = bg; g.fillRect(0, y - 120, W, 190);
     c.words.forEach((w, j) => {
       const said = t >= w[0], now = t >= w[0] && t <= w[1] + 0.05;
-      const col = light > 0.5 ? (said ? '#3B1E5C' : 'rgba(59,30,92,0.45)') : now ? C.gold : said ? C.white : 'rgba(255,247,238,0.42)';
+      const col = light > 0.5 ? (said ? '#123D2C' : 'rgba(18,61,44,0.45)') : now ? C.gold : said ? C.white : 'rgba(255,247,238,0.42)';
       g.shadowColor = now && light <= 0.5 ? C.gold : 'transparent'; g.shadowBlur = now ? 18 : 0;
       g.fillStyle = col; g.textAlign = 'left'; g.fillText(strs[j], x, y - (now ? 3 : 0)); x += ws[j] + sp;
     });
@@ -674,7 +724,7 @@ function tracker(g, t, light) {
 function chapterCard(g, t) {
   for (const [t0, , num, name] of CH) {
     const a = win(t, t0 - 0.1, t0 + 1.9, 0.35); if (a <= 0) continue;
-    g.save(); g.fillStyle = `rgba(7,4,15,${0.65 * a})`; g.fillRect(0, 0, W, H);
+    g.save(); g.fillStyle = `rgba(2,13,8,${0.65 * a})`; g.fillRect(0, 0, W, H);
     g.globalAlpha = a; const k = E.outCubic(lin(t, t0, t0 + 0.8));
     txt(g, num, W / 2, 900, IF(34, 800), C.dim, 'center', 12);
     glowTxt(g, name, W / 2, 1030 + (1 - k) * 30, LF(124, 700), C.white, 40, 'center', 6);
@@ -690,12 +740,11 @@ function drawCover(g) {
   for (let i = 0; i < 56; i++) { const an = (i / 56) * TAU, rr = 400 + R(i, 91) * 70; traveller(g, EC[0] + Math.cos(an) * rr, EC[1] + 80 + Math.sin(an) * rr, an + Math.PI, 3 + i * 0.1, i, i === 0 ? C.gold : C.cyan, 0.9, 1.4); }
   g.restore();
   g.save(); g.translate(0, 80); egg(g, 50, 1, { show: [1, 1, 1], em: [0.4, 0.4, 0.4], closed: 0 }); g.restore();
-  for (const [y0, y1] of [[0, 700], [1380, H]]) { const gr = g.createLinearGradient(0, y0, 0, y1); const top = y0 === 0; gr.addColorStop(top ? 0 : 1, 'rgba(7,4,15,0.9)'); gr.addColorStop(top ? 0.75 : 0.25, 'rgba(7,4,15,0.6)'); gr.addColorStop(top ? 1 : 0, 'rgba(7,4,15,0)'); g.fillStyle = gr; g.fillRect(0, y0, W, y1 - y0); }
+  for (const [y0, y1] of [[0, 700], [1380, H]]) { const gr = g.createLinearGradient(0, y0, 0, y1); const top = y0 === 0; gr.addColorStop(top ? 0 : 1, 'rgba(2,13,8,0.9)'); gr.addColorStop(top ? 0.75 : 0.25, 'rgba(2,13,8,0.6)'); gr.addColorStop(top ? 1 : 0, 'rgba(2,13,8,0)'); g.fillStyle = gr; g.fillRect(0, y0, W, y1 - y0); }
   glowTxt(g, 'ПРАВИЛО', W / 2, 420, LF(130, 700), C.white, 40);
   glowTxt(g, 'ТРЁХ', W / 2, 570, LF(150, 700), C.gold, 50);
   txt(g, 'путешествие, которое ты прошёл,', W / 2, 1530, LF(50, 600, true), C.white);
   txt(g, 'но не помнишь', W / 2, 1600, LF(50, 600, true), C.gold);
-  txt(g, 'Created with BioRender.com', W / 2, 1790, IF(22, 700), 'rgba(255,247,238,0.5)', 'center', 1);
 }
 
 // ------------------------------------------------------------------ film
@@ -718,7 +767,7 @@ M.film({
   draw(g, u, tn) {
     if (COVER) { drawCover(g); return; }
     const t = OLD(tn);   // scenes run on the v1 timeline
-    if (t < 15.0) sceneHook(g, t);
+    if (tn < 18.0) sceneHook(g, tn);
     else if (t < 40.6) sceneRoad(g, t);
     else if (t < 65.5) sceneFortress(g, t);
     else if (t < 87.5) sceneHome(g, t);
@@ -726,12 +775,10 @@ M.film({
     else if (t < 125.7) sceneHeart(g, t);
     else sceneFinal(g, t);
     const light = t > 125.7 ? st(t, 134.0, 138.6) * (1 - st(t, 146.4, 147.4)) : 0;
-    chapterCard(g, t);
     tracker(g, t, light);
     subtitles(g, tn, light);
-    if (t < 146.8) { g.save(); g.globalAlpha = 0.55 * (1 - light); txt(g, 'Created with BioRender.com', W / 2, 1560, IF(24, 700), C.white, 'center', 1); g.restore(); }
     // fade to black for the loop
-    const fb = st(t, 151.6, 152.6); if (fb > 0) { g.fillStyle = `rgba(7,4,15,${fb})`; g.fillRect(0, 0, W, H); }
+    const fb = st(t, 151.6, 152.6); if (fb > 0) { g.fillStyle = `rgba(2,13,8,${fb})`; g.fillRect(0, 0, W, H); }
   },
   post(g, u, t) {
     // bloom: quarter-size blurred copy added back
@@ -742,7 +789,7 @@ M.film({
     if (GRAIN) { const fr = Math.floor(t * 60); g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.07; const ox = -Math.floor(R(fr, 111) * 512), oy = -Math.floor(R(fr, 112) * 512); for (let x = ox; x < W; x += 512) for (let y = oy; y < H; y += 512) g.drawImage(GRAIN, x, y); g.restore(); }
     // watermark on every frame
     g.save(); g.font = IF(36, 700); const wm = '@aigerim.bioteacher', ww = g.measureText(wm).width;
-    g.fillStyle = 'rgba(12,7,26,0.55)'; M.rrect(g, W / 2 - ww / 2 - 44, 124, ww + 80, 58, 29); g.fill();
+    g.fillStyle = 'rgba(3,22,15,0.55)'; M.rrect(g, W / 2 - ww / 2 - 44, 124, ww + 80, 58, 29); g.fill();
     g.strokeStyle = 'rgba(255,196,107,0.45)'; g.lineWidth = 1.5; g.stroke();
     g.fillStyle = C.gold; g.beginPath(); g.arc(W / 2 - ww / 2 - 16, 153, 7, 0, TAU); g.fill();
     txt(g, wm, W / 2 - ww / 2 + 4, 166, IF(36, 700), C.white, 'left'); g.restore();
