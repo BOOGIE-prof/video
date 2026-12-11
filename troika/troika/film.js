@@ -216,7 +216,7 @@ function sceneHook(g, t) {
     }
     title(g, t, 13.6, 16.1, [['ВСЁ ПО ТРИ', C.gold]], 470, 80);
   }
-  title(g, t, 16.3, 18.0, [['ПРАВИЛО ТРЁХ', C.gold]], 960, 104);
+  title(g, t, 16.95, 18.0, [['ПРАВИЛО ТРЁХ', C.gold]], 1000, 104);
 }
 
 // CHAPTER 1 — the road
