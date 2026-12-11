@@ -26,4 +26,5 @@ v2 (после замечаний автора):
 5. `node $SK/scripts/render.mjs --film troika --format 9x16 --video-only --workers 4`,
    переименовать `out/troika/video_9x16.mp4` → `video_anim.mp4`, `tools/composite.sh` (лицо поверх анимации),
    `node $SK/scripts/sfx.mjs troika`, `node $SK/scripts/mix.mjs troika --music-db -6 --sfx-db -6`.
-6. Обложка: `node tools/cover.mjs deliverables/troika_cover.png`.
+6. Обложка с лицом автора (кадр клипа 2 @ 12,1 с, три пальца): `node tools/cover_face.mjs deliverables/troika_cover.png`;
+   запасная с яйцеклеткой: `node tools/cover.mjs deliverables/troika_cover_egg.png`.
