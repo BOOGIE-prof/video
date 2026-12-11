@@ -3,3 +3,6 @@ plexus/plexus2/audio/*.wav
 node_modules/
 sedina/out/
 sedina/sedina/audio/*.wav
+troika/out/
+troika/src/
+troika/troika/audio/*.wav
