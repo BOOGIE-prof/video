@@ -13,7 +13,10 @@ import numpy as np, soundfile as sf
 from scipy.signal import butter, sosfilt
 
 FILM = Path(__file__).resolve().parent.parent
-SR, BPM, DUR = 48000, 75.0, 153.0
+# cues are written on the v1 timeline; Track.add maps them to final time through voice.json's map
+_v = json.load(open(Path(__file__).resolve().parent.parent / "voice.json")); _K = np.array(_v["map"])
+def NEW(o): return float(np.interp(o, _K[:, 1], _K[:, 0])) if o <= _K[-1, 1] else float(_K[-1, 0] + o - _K[-1, 1])
+SR, BPM, DUR = 48000, 75.0, float(_v["duration"])
 P = 60 / BPM; N = int(SR * DUR); rng = np.random.default_rng(3)
 def hz(m): return 440.0 * 2 ** ((m - 69) / 12)
 def tt(d): return np.arange(int(d * SR)) / SR
@@ -25,8 +28,8 @@ def lp(x, f): return sosfilt(butter(2, f, 'low', fs=SR, output='sos'), x)
 def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], 'band', fs=SR, output='sos'), x)
 class Track:
     def __init__(s): s.x = np.zeros(N + 8 * SR)
-    def add(s, sig, at, g=1.0):
-        i = int(round(at * SR))
+    def add(s, sig, at, g=1.0, raw=False):
+        i = int(round((at if raw else NEW(at)) * SR))
         if i < 0: sig = sig[-i:]; i = 0
         if i >= N or not len(sig): return
         m = min(len(sig), len(s.x) - i); s.x[i:i + m] += sig[:m] * g
@@ -54,9 +57,10 @@ def boom():
 padT, mel, hb, fx = Track(), Track(), Track(), Track()
 D, Bm, G, A, Em = [50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61], [40, 47, 52, 55]
 # heartbeat everywhere except the silence before the first beat (112.6..116.2)
-t = 0.0
+h0, s0, s1 = NEW(116.2), NEW(112.4), NEW(116.2)
+t = h0 % P
 while t < DUR - 0.01:
-    if not (112.4 <= t < 116.2): hb.add(heart(0.55 if t < 116 else 0.6), t)
+    if not (s0 <= t < s1 - 0.01): hb.add(heart(0.55 if t < s1 else 0.6), t, raw=True)
     t += P
 # hook: low drone
 padT.add(pad([38, 45, 50], 15.5, 700), 0.0, 0.32)
@@ -105,7 +109,7 @@ sf.write(FILM / "audio" / "music.wav", np.stack([mix, mix], 1), SR, subtype="PCM
 beats = [round(i * P, 4) for i in range(int(DUR / P) + 1)]
 sec = [("hook", 0), ("road", 15.0), ("fortress", 40.6), ("home", 65.5), ("build", 87.5), ("heart", 112.6), ("final", 125.7), ("end", 147.0)]
 grid = {"bpm": BPM, "period": P, "offset": 0.0, "beats": beats, "detected": beats, "fit_inliers": len(beats), "fit_residual_ms": 0.0,
-        "sections": [{"name": n, "beat": round(b / P, 2)} for n, b in sec], "source": "bespoke score.py", "downbeats": beats[::4],
+        "sections": [{"name": n, "beat": round(NEW(b) / P, 2)} for n, b in sec], "source": "bespoke score.py", "downbeats": beats[::4],
         "bar_energy": [0.1] * (len(beats) // 4), "duration": DUR}
 (FILM / "beats.json").write_text(json.dumps(grid, indent=1))
 print("music.wav", DUR, "s; beats", len(beats))

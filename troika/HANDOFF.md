@@ -1,13 +1,27 @@
 # troika — «Правило трёх»
 
-По сценарию «Правило трёх» (PDF от автора), голос — видео автора из релиза v11 репозитория (6 клипов MOV).
+По сценарию «Правило трёх» (PDF от автора); звук и лицо — видео автора из релиза v11 репозитория (6 клипов MOV).
 Правила канала — в `plexus/HANDOFF.md`. План — `troika/docs/shotlist.md`.
 
-Сборка (из папки `troika/`, SK — путь к скиллу motion-reel):
-1. Клипы: скачать ассеты релиза v11 в `src/`, переименовать по времени съёмки в clip1..6.mov
-   (`src/` в git не хранится — исходники лежат в релизе). Расшифровка: faster-whisper medium → `src/words.json`.
-2. Голос: `uv run troika/audio/voice.py` → `troika/audio/vo.wav`, `troika/voice.json`.
-3. Музыка: `uv run troika/audio/score.py` → `music.wav`, `beats.json` (75 bpm = сердцебиение).
-4. `node $SK/scripts/render.mjs --film troika --format 9x16 --video-only --workers 4`,
-   `node $SK/scripts/sfx.mjs troika`, `node $SK/scripts/mix.mjs troika` (голос + приглушение музыки под голос).
-5. Обложка: `node tools/cover.mjs deliverables/troika_cover.png`.
+v2 (после замечаний автора):
+- Клипы идут ЦЕЛИКОМ, слова не вырезаются, темп/шумодав/компрессия не применяются — только одна
+  постоянная громкость на клип, чтобы клипы звучали ровно (`tools/base_audio.py`).
+- Лицо автора врезается в начале каждой фразы (первые слова, до запятой / ~4 слов), между ними — анимация.
+  Окна лица — `troika/voice.json` → `faces` (и `troika/timeline.js`), правило в `troika/audio/voice.py`.
+- Анатомия — иллюстрации BioRender (`troika/assets/br/*.png`, вырезаны из листов sheet1..5),
+  на кадрах и обложке подпись «Created with BioRender.com». Для публикации нужен план BioRender,
+  разрешающий публикацию (иначе — лицензия/апгрейд в BioRender).
+- Сцены написаны на таймлайне v1; `film.js` переводит итоговое время в него через `TMAP`.
+
+Сборка (из корня `troika/`, SK — путь к скиллу motion-reel):
+1. Клипы: ассеты релиза v11 в `src/`, по времени съёмки clip1..6.mov (`src/` в git не хранится).
+   Расшифровка: faster-whisper medium → `src/words.json`.
+2. Видео лица: каждый клип → 1080×1920 60 fps `out/base/p1..6.mov`, склейка `out/base/face.mov`
+   (`tools/face_video.sh`); голос: `uv run tools/base_audio.py` → `troika/audio/vo.wav`.
+3. Тайминги: `python3 troika/audio/voice.py` → `voice.json`, `timeline.js`;
+   `uv run tools/faces.py` → `out/base/faces.ass` (субтитры на лице) + `faceui.png` (плашка ника).
+4. Музыка: `uv run troika/audio/score.py` → `music.wav`, `beats.json`.
+5. `node $SK/scripts/render.mjs --film troika --format 9x16 --video-only --workers 4`,
+   переименовать `out/troika/video_9x16.mp4` → `video_anim.mp4`, `tools/composite.sh` (лицо поверх анимации),
+   `node $SK/scripts/sfx.mjs troika`, `node $SK/scripts/mix.mjs troika --music-db -6 --sfx-db -6`.
+6. Обложка: `node tools/cover.mjs deliverables/troika_cover.png`.
