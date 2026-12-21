@@ -6,3 +6,5 @@ sedina/sedina/audio/*.wav
 troika/out/
 troika/src/
 troika/troika/audio/*.wav
+son/out/
+son/son/audio/*.wav
