@@ -1,7 +1,7 @@
 // «Засыпай с 22 до 23» — style «Ночной циферблат»: deep indigo night, a 24-hour dial as the recurring
 // motif (melatonin drawn as a lilac tide around it), warm lamp light vs cold screen light, Oswald + Inter.
-// Pure function of time: window.seek(t) paints frame t. Narration: Piper TTS (audio/voice.py),
-// line times in timeline.js. Anatomy: BioRender brain + heart (assets/br), everything else drawn here.
+// Pure function of time: window.seek(t) paints frame t. Text-only (no voice-over): on-screen captions
+// timed for reading, beat times in timeline.js (captions.py). Anatomy: BioRender brain + heart (assets/br), everything else drawn here.
 import * as M from './lib/motion.js';
 import { DURATION, L, SUBS } from './timeline.js';
 const { W, H, E, clamp, lerp, TAU, hash01 } = M;
@@ -566,17 +566,27 @@ function sceneEnd(g, t) {
   moon(g, 540, 900, 64, k);
   title(g, t, a + 0.3, DURATION + 1, 'ЗАСЫПАЙ', { y: 300, size: 100, kick: 'ЛУЧШЕЕ ОКНО', kcol: C.lilac });
   title(g, t, a + 0.8, DURATION + 1, 'С 22 ДО 23', { y: 1450, size: 130, col: C.amber, glowc: true });
-  const kq = st(t, at('end', 0.6), at('end', 0.9));
-  if (kq > 0) { g.save(); g.globalAlpha *= kq; txt(g, 'и пусть мелатонин работает на тебя', 540, 1535, IF(36, 500), C.lilac); g.restore(); }
 }
 
-// ------------------------------------------------------------------ subtitles
-function subtitles(g, t) {
-  const s = SUBS.find(([a, b]) => t >= a - 0.05 && t < b + 0.12); if (!s) return;
-  const [a, b, str] = s; const k = st(t, a - 0.05, a + 0.08) * (1 - st(t, b + 0.02, b + 0.12));
-  g.save(); g.globalAlpha *= k; g.font = IF(40, 700); const w = g.measureText(str).width;
-  g.fillStyle = 'rgba(4,6,26,0.62)'; M.rrect(g, W / 2 - w / 2 - 28, 1596, w + 56, 70, 18); g.fill();
-  txt(g, str, W / 2, 1644, IF(40, 700), C.white); g.restore();
+// ------------------------------------------------------------------ captions (the film is text-only)
+// One caption per beat in a soft card under the picture; numbers glow amber. Wraps to two lines.
+function captions(g, t) {
+  const s = SUBS.find(([a, b]) => t >= a - 0.1 && t < b + 0.25); if (!s) return;
+  const [a, b, str] = s; const k = st(t, a - 0.1, a + 0.25) * (1 - st(t, b - 0.05, b + 0.25));
+  const F = IF(43, 700), LH = 58, MAXW = 960;
+  g.save(); g.font = F;
+  const words = str.split(' '), rows = [[]]; let w = 0; const sp = g.measureText(' ').width;
+  for (const wd of words) { const ww = g.measureText(wd).width; if (rows[rows.length - 1].length && w + sp + ww > MAXW) { rows.push([]); w = 0; } w += (rows[rows.length - 1].length ? sp : 0) + ww; rows[rows.length - 1].push(wd); }
+  const widths = rows.map((r) => g.measureText(r.join(' ')).width), bw = Math.max(...widths) + 72, bh = rows.length * LH + 40;
+  const y0 = 1572 + (1 - E.outCubic(clamp((t - a + 0.1) / 0.45))) * 24;
+  g.globalAlpha *= k;
+  g.fillStyle = 'rgba(8,11,40,0.72)'; M.rrect(g, W / 2 - bw / 2, y0, bw, bh, 26); g.fill();
+  g.strokeStyle = 'rgba(185,166,255,0.35)'; g.lineWidth = 2; g.stroke();
+  rows.forEach((r, i) => {
+    let x = W / 2 - widths[i] / 2; const y = y0 + 20 + LH * i + 46;
+    r.forEach((wd) => { const hot = /\d/.test(wd); g.fillStyle = hot ? C.amber : C.white; if (hot) { g.shadowColor = C.amber; g.shadowBlur = 14; } g.textAlign = 'left'; g.fillText(wd, x, y); g.shadowBlur = 0; x += g.measureText(wd).width + sp; });
+  });
+  g.restore();
 }
 
 // ------------------------------------------------------------------ cover
@@ -619,7 +629,7 @@ M.film({
       const ain = st(t, a - 0.45, a + 0.45), aout = 1 - st(t, b - 0.45, b + 0.45); const al = Math.min(ain, aout); if (al <= 0) continue;
       g.save(); g.globalAlpha = al; const s = 1 + 0.04 * (1 - ain) - 0.03 * (1 - aout); M.zoomAbout(g, s, 540, 960); fn(g, t); g.restore();
     }
-    subtitles(g, t);
+    captions(g, t);
     const fb = st(t, DURATION - 1.0, DURATION); if (fb > 0) { g.fillStyle = `rgba(4,6,26,${fb})`; g.fillRect(0, 0, W, H); }
   },
   post(g, u, t) {

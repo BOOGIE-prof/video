@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy", "scipy", "soundfile"]
 # ///
-"""Score for «Засыпай с 22 до 23» — night lo-fi lullaby under a voice-over. 72 BPM.
+"""Score for «Засыпай с 22 до 23» — night lo-fi lullaby; the film is text-only, so the music leads. 72 BPM.
 Soft electric-piano chords (Dmaj9 - Bm9 - Gmaj9 - A6/9), warm sub, brushed hats + soft kick that
 come and go by section, music-box melody on the hook and the end. Section times follow voice.json.
 Writes audio/music.wav + beats.json."""
@@ -73,15 +73,15 @@ MINOR = [(35, [57, 62, 64, 66, 69]), (31, [59, 62, 66, 69, 71]), (28, [55, 59, 6
 
 # sections: (start, end, chord set, drums level, keys level)
 SEC = [
-    (0.0, at('scn') - 0.1, CH, 0.0, 0.8),
-    (at('scn') - 0.1, at('curve') - 0.2, CH, 0.35, 0.7),
-    (at('curve') - 0.2, at('light') - 0.3, CH, 0.25, 0.75),
-    (at('light') - 0.3, at('deep') - 0.3, CH, 0.6, 0.7),
-    (at('deep') - 0.3, at('proof') - 0.3, CH, 0.3, 0.7),
-    (at('proof') - 0.3, at('mood') - 0.3, CH, 0.8, 0.7),
-    (at('mood') - 0.3, at('tips') - 0.3, MINOR, 0.6, 0.7),
-    (at('tips') - 0.3, at('end') - 0.25, CH, 0.8, 0.75),
-    (at('end') - 0.25, DUR, CH, 0.0, 0.85),
+    (0.0, at('scn') - 0.1, CH, 0.3, 0.85),
+    (at('scn') - 0.1, at('curve') - 0.2, CH, 0.55, 0.8),
+    (at('curve') - 0.2, at('light') - 0.3, CH, 0.45, 0.85),
+    (at('light') - 0.3, at('deep') - 0.3, CH, 0.75, 0.8),
+    (at('deep') - 0.3, at('proof') - 0.3, CH, 0.5, 0.8),
+    (at('proof') - 0.3, at('mood') - 0.3, CH, 0.9, 0.8),
+    (at('mood') - 0.3, at('tips') - 0.3, MINOR, 0.75, 0.8),
+    (at('tips') - 0.3, at('end') - 0.25, CH, 0.9, 0.85),
+    (at('end') - 0.25, DUR, CH, 0.35, 0.9),
 ]
 t = 0.0; bar = 0
 while t < DUR - 0.5:
@@ -107,8 +107,10 @@ MOT = [(78, 0), (76, 0.5), (74, 1.0), (76, 1.5), (69, 2.0), (71, 3.0), (73, 3.5)
 for m, b in MOT: box.add(musicbox(m), 0.4 + b * P, 0.11)
 for m, b in MOT: box.add(musicbox(m), at('end') + b * P, 0.12)
 box.add(musicbox(86, 3.0), at('curve', 0.75), 0.08); box.add(musicbox(81, 3.0), at('gate', 0.45), 0.07)
-for k in ('brain', 'dial', 'light', 'deep', 'proof', 'mood', 'harm', 'tips'):
-    pass
+# the lullaby answers at each new section (the film has no voice, so the melody carries it)
+ANS = [(81, 0), (78, 0.5), (76, 1.0), (78, 1.5), (74, 2.5)]
+for t0 in (at('scn'), at('curve'), at('deep'), at('proof'), at('tips')):
+    for m, b in ANS: box.add(musicbox(m), t0 + b * P, 0.08)
 for t0 in (at('scn') - 0.1, at('curve') - 0.2, at('deep') - 0.3, at('proof') - 0.3, at('mood') - 0.3, at('tips') - 0.3):
     fx.add(swell(1.2), t0 - 1.2, 0.05)
 end_fade = np.ones(len(keys.x)); i0 = int((DUR - 2.5) * SR); end_fade[i0:] = np.linspace(1, 0, len(end_fade) - i0) ** 1.5
