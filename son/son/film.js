@@ -7,7 +7,7 @@ import { DURATION, L, SUBS } from './timeline.js';
 const { W, H, E, clamp, lerp, TAU, hash01 } = M;
 
 const COVER = new URLSearchParams(location.search).has('cover');
-const P = 60 / 72;
+const P = 60 / 118;   // must match beats.json period (offset 0)
 const OF = (s, w = 700) => `${w} ${Math.round(s)}px Oswald`;
 const IF = (s, w = 700) => `${w} ${Math.round(s)}px Inter`;
 const C = {
