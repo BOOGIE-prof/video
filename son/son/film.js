@@ -268,7 +268,7 @@ function sceneBrain(g, t) {
   title(g, t, at('eye'), at('pin') - 0.05, 'СВЕТ = ДЕНЬ', { y: 330, size: 92, col: C.amber });
   title(g, t, at('pin'), at('mel') - 0.05, 'ТЕМНО = НОЧЬ', { y: 330, size: 92, col: C.lilac });
   title(g, t, at('mel', 0.25), b + 0.4, 'МЕЛАТОНИН', { y: 330, size: 104, col: C.lilac, glowc: true, kick: 'ГОРМОН НОЧИ', kcol: C.white });
-  if (t > at('mel', 0.5)) { g.save(); g.globalAlpha *= win(t, at('mel', 0.5), b + 0.4); txt(g, 'C₁₃H₁₆N₂O₂', 540, 1330, IF(40, 700), C.dim); g.restore(); }
+  if (t > at('mel', 0.5)) { g.save(); g.globalAlpha *= win(t, at('mel', 0.5), b + 0.4); txt(g, 'C₁₃H₁₆N₂O₂', 540, 1440, IF(40, 700), C.dim); g.restore(); }
 }
 function miniClock(g, x, y, r, t, a) {
   g.save(); g.globalAlpha *= a; g.strokeStyle = C.white; g.lineWidth = 4; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
