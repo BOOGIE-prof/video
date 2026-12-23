@@ -591,15 +591,19 @@ function captions(g, t) {
 
 // ------------------------------------------------------------------ cover
 function drawCover(g) {
+  // laconic: one word, one clock, one time window. Everything inside the profile-grid crop (y 240–1680).
   background(g, 0, 1);
-  dialFrame(g, 0, 420, 1, { labels: true });
-  tide(g, 0, 210, 150, 8, 0.9);
-  sector(g, 22, 23, 300, 420, C.amber, 1);
-  moon(g, 540, 900, 70, 1);
-  txt(g, 'ПОЧЕМУ ЛУЧШЕ', 540, 330, OF(84, 700), C.white, 'center', 2);
-  glowTxt(g, 'ЗАСЫПАТЬ', 540, 450, OF(130, 700), C.white, 20);
-  glowTxt(g, 'С 22 ДО 23', 540, 1500, OF(150, 700), C.amber, 34);
-  txt(g, 'мелатонин · сердце · настроение', 540, 1590, IF(38, 600), C.lilac);
+  const c = [540, 930];
+  dialFrame(g, 0, 380, 1, { c, labels: false });
+  tide(g, 0, 190, 130, 8, 0.75, { c });
+  sector(g, 22, 23, 250, 380, C.amber, 1, c);
+  glow(g, 540, 930, 260, C.violet, 0.25);
+  moon(g, 540, 930, 78, 1);
+  ['00', '06', '12', '18'].forEach((h, i) => { const A = ang(i * 6), r = 318; txt(g, h, c[0] + Math.cos(A) * r, c[1] + Math.sin(A) * r + 12, IF(34, 700), C.dim); });
+  txt(g, 'ПРАВИЛО СНА', 540, 330, IF(34, 700), C.lilac, 'center', 10);
+  glowTxt(g, 'ЗАСЫПАЙ', 540, 470, OF(150, 700), C.white, 22, 'center', 4);
+  glowTxt(g, 'С 22 ДО 23', 540, 1480, OF(160, 700), C.amber, 34, 'center', 2);
+  txt(g, 'и вот почему', 540, 1570, IF(40, 600), C.white);
 }
 
 // ------------------------------------------------------------------ film
